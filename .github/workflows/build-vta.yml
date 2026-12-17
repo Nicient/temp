@@ -1,0 +1,34 @@
+# Builds the VTA image on GitHub's machines. Put this file at
+# .github/workflows/build-vta.yml in a PUBLIC repository of your own,
+# then run it from the Actions tab.
+name: build-vta
+on: workflow_dispatch
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: OpenVTC/verifiable-trust-infrastructure
+          ref: 30688fab390489a0e4706530627d772056b20f75
+
+      - name: Free some disk
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+
+      - name: Add swap (the compile does not fit in RAM alone)
+        run: |
+          sudo fallocate -l 16G /mnt/swapfile-vta
+          sudo chmod 600 /mnt/swapfile-vta
+          sudo mkswap /mnt/swapfile-vta
+          sudo swapon /mnt/swapfile-vta
+
+      - run: docker build -t vta:local .
+
+      - run: docker save vta:local | gzip > vta-image.tar.gz
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vta-image
+          path: vta-image.tar.gz
